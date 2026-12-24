@@ -1,0 +1,56 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PedidoListo — Fondas y taquerías</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui;background:#fff8ec;color:#263238}header{background:linear-gradient(135deg,#b71c1c,#e65100);color:#fff;padding:22px;text-align:center}h1{margin:0;font-size:clamp(30px,6vw,50px)}main{max-width:1050px;margin:auto;padding:16px;display:grid;grid-template-columns:1.5fr 1fr;gap:16px}@media(max-width:760px){main{grid-template-columns:1fr}}
+.card{background:#fff;border-radius:18px;padding:16px;box-shadow:0 8px 28px #0001}.cats{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}button{border:0;border-radius:999px;padding:10px 15px;font-weight:700;cursor:pointer;background:#ffe0b2}.cats button.on{background:#b71c1c;color:#fff}
+.item{display:flex;justify-content:space-between;gap:10px;padding:13px 0;border-bottom:1px solid #eee}.item b{font-size:18px}.item small{display:block;color:#666;margin-top:3px}.qty{display:flex;align-items:center;gap:8px}.qty button{width:36px;height:36px;padding:0;background:#ffecb3;font-size:20px}
+label{display:block;margin:12px 0 5px;font-weight:700}input,select,textarea{width:100%;padding:11px;border:1px solid #ccc;border-radius:10px;font:inherit}.row{display:flex;justify-content:space-between;margin:8px 0}.total{font-size:24px;font-weight:900}.send{width:100%;background:#25d366;color:#063b1c;font-size:18px;padding:14px;margin-top:14px}pre{white-space:pre-wrap;background:#f6f6f6;padding:12px;border-radius:12px}
+</style></head><body>
+<header><h1>🍽️ PedidoListo</h1><p>Menú, total y resumen ordenado para fondas y taquerías de Tezonapa y alrededores.</p></header>
+<main>
+<section class="card"><div class="cats" id="cats"></div><div id="menu"></div></section>
+<aside class="card"><h2>Tu pedido</h2><div id="cart"><p>Aún no agregas nada.</p></div>
+<label>Entrega</label><select id="delivery" onchange="render()"><option value="0">Pickup / recoger en mostrador — $0</option><option value="25">Envío en Tezonapa — $25</option><option value="40">Envío alrededores — $40</option></select>
+<label>Nombre</label><input id="name" placeholder="Tu nombre" oninput="render()">
+<label>Notas para cocina</label><textarea id="notes" rows="3" placeholder="Ej. tacos con todo, salsa aparte, sin cebolla…" oninput="render()"></textarea>
+<label>WhatsApp del negocio (10 dígitos, opcional)</label><input id="phone" inputmode="numeric" placeholder="Ej. 2780000000" oninput="render()">
+<div class="row"><span>Subtotal</span><b id="sub">$0</b></div><div class="row"><span>Envío</span><b id="ship">$0</b></div><div class="row total"><span>Total</span><span id="total">$0</span></div>
+<button class="send" onclick="send()">Enviar pedido por WhatsApp</button>
+<h3>Resumen para cocina / mostrador</h3><pre id="summary"></pre></aside>
+</main>
+<script>
+// ✏️ Edita aquí el negocio y su menú. Precios en pesos mexicanos.
+const NEGOCIO="Fonda y Taquería Ejemplo";
+const MENU=[
+ {cat:"🌮 Tacos",name:"Taco al pastor",desc:"Con piña, cebolla y cilantro",price:18},
+ {cat:"🌮 Tacos",name:"Taco de bistec",desc:"Con cebolla y cilantro",price:22},
+ {cat:"🌮 Tacos",name:"Taco de tripa dorada",desc:"Bien doradita",price:25},
+ {cat:"🍲 Fonda",name:"Menú del día",desc:"Sopa, guisado, arroz, frijoles y agua",price:85},
+ {cat:"🍲 Fonda",name:"Caldo de pollo",desc:"Con verduras y arroz",price:75},
+ {cat:"🍲 Fonda",name:"Milanesa con papas",desc:"Ensalada y frijoles",price:95},
+ {cat:"🥤 Bebidas",name:"Agua fresca 1 L",desc:"Jamaica u horchata",price:35},
+ {cat:"🥤 Bebidas",name:"Refresco 600 ml",desc:"Bien frío",price:25},
+ {cat:"🍮 Extras",name:"Orden de guacamole",desc:"Con totopos",price:45},
+ {cat:"🍮 Extras",name:"Flan casero",desc:"Rebanada",price:30},
+];
+let cat="Todo",cart={};
+const cats=["Todo",...new Set(MENU.map(i=>i.cat))];
+function money(n){return "$"+n.toFixed(0)}
+function renderCats(){document.getElementById('cats').innerHTML=cats.map(c=>`<button class="${c==cat?'on':''}" onclick="cat='${c}';render()">${c}</button>`).join('')}
+function add(i,d){cart[i]=Math.max(0,(cart[i]||0)+d);render()}
+function totals(){let sub=Object.entries(cart).reduce((s,[i,q])=>s+MENU[i].price*q,0);let ship=+document.getElementById('delivery').value;return{sub,ship,total:sub+ship}}
+function summary(){let t=totals(),lines=[`🧾 *Pedido — ${NEGOCIO}*`];let name=document.getElementById('name').value.trim();if(name)lines.push(`Cliente: ${name}`);
+ let items=Object.entries(cart).filter(([,q])=>q>0);
+ if(!items.length)lines.push("(sin productos todavía)");else items.forEach(([i,q])=>lines.push(`• ${q} × ${MENU[i].name} — ${money(MENU[i].price*q)}`));
+ lines.push(`Entrega: ${document.getElementById('delivery').selectedOptions[0].text}`);let notes=document.getElementById('notes').value.trim();if(notes)lines.push(`Notas: ${notes}`);
+ lines.push(`Subtotal: ${money(t.sub)}`,`Envío: ${money(t.ship)}`,`*Total: ${money(t.total)}*`);return lines.join("\n")}
+function render(){renderCats();
+ document.getElementById('menu').innerHTML=MENU.map((i,idx)=>cat=="Todo"||i.cat==cat?`<div class="item"><div><b>${i.name}</b> · ${money(i.price)}<small>${i.cat} — ${i.desc}</small></div><div class="qty"><button onclick="add(${idx},-1)">−</button><b>${cart[idx]||0}</b><button onclick="add(${idx},1)">+</button></div></div>`:"").join('');
+ let items=Object.entries(cart).filter(([,q])=>q>0);
+ document.getElementById('cart').innerHTML=items.length?items.map(([i,q])=>`<div class="row"><span>${q} × ${MENU[i].name}</span><b>${money(MENU[i].price*q)}</b></div>`).join(''):"<p>Aún no agregas nada.</p>";
+ let t=totals();sub.textContent=money(t.sub);ship.textContent=money(t.ship);total.textContent=money(t.total);document.getElementById('summary').textContent=summary();}
+function send(){let phone=document.getElementById('phone').value.replace(/\D/g,'');let text=encodeURIComponent(summary());
+ if(phone.length==10)phone="52"+phone;
+ window.open(phone?`https://wa.me/${phone}?text=${text}`:`https://wa.me/?text=${text}`,"_blank")}
+render();
+</script></body></html>
